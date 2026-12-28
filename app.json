@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "sigo-app",
+    "slug": "sigo-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vorkkitos.sigoapp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "com.vorkkitos.sigoapp",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyA7Lkpp05XwoItR5wPz4uboZOY4h8oESPk"
+        }
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c41e0a42-6cc0-4329-95ba-452c0132aad8"
+      }
+    },
+    "plugins": [
+      "expo-status-bar",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { *; }\n-keep @androidx.room.Entity class *\n-dontwarn androidx.room.paging.**\n-keep class androidx.work.** { *; }"
+          }
+        }
+      ]
+    ]
+  }
+}
