@@ -19,6 +19,14 @@ export const OrdemServicoModel = {
     return result.rows;
   },
 
+  async atualizarDescricao(id, novaDescricao) {
+    const result = await db.execute({
+      sql: 'UPDATE OrdensServico SET DescricaoProblema = ? WHERE Id = ?',
+      args: [novaDescricao, id],
+    });
+    return result;
+  },
+
   async verificarResumo() {
     const query = `
       SELECT Id, Status 

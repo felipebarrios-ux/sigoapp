@@ -2,7 +2,7 @@
   "expo": {
     "name": "sigo-app",
     "slug": "sigo-app",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -20,12 +20,7 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.vorkkitos.sigoapp",
-      "config": {
-        "googleMaps": {
-          "apiKey": "keyholder"
-        }
-      }
+      "package": "com.vorkkitos.sigoapp"
     },
     "web": {
       "favicon": "./assets/favicon.png"

@@ -1,17 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, Alert, Linking, ActivityIndicator } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import { WebView } from 'react-native-webview';
 import { OrdemServicoController } from '../controllers/OrdemServicoController';
 
 export function MapaView({ route, navigation }) {
   const { os } = route.params || {};
 
   // Coordenada padrão caso o endereço não seja encontrado (Resende-RJ)
-  const [region, setRegion] = useState({
+  const [coords, setCoords] = useState({
     latitude: Number(os?.Latitude) || -22.4688,
     longitude: Number(os?.Longitude) || -44.4500,
-    latitudeDelta: 0.015,
-    longitudeDelta: 0.015,
   });
   const [buscandoLocal, setBuscandoLocal] = useState(false);
 
@@ -20,7 +18,6 @@ export function MapaView({ route, navigation }) {
     .join(', ');
 
   useEffect(() => {
-    // Se a OS já tiver Latitude/Longitude no banco, usa direto. Caso contrário, busca pelo endereço do cliente.
     if (!os?.Latitude && !os?.Longitude && os?.EnderecoCliente) {
       geocodificarEndereco();
     }
@@ -41,15 +38,10 @@ export function MapaView({ route, navigation }) {
       const data = await response.json();
 
       if (data && data.length > 0) {
-        const lat = parseFloat(data[0].lat);
-        const lon = parseFloat(data[0].lon);
-        setRegion((prev) => ({
-          ...prev,
-          latitude: lat,
-          longitude: lon,
-          latitudeDelta: 0.008,
-          longitudeDelta: 0.008,
-        }));
+        setCoords({
+          latitude: parseFloat(data[0].lat),
+          longitude: parseFloat(data[0].lon),
+        });
       }
     } catch (error) {
       console.log('Erro ao geocodificar endereço:', error);
@@ -61,7 +53,7 @@ export function MapaView({ route, navigation }) {
   const abrirNoGpsExterno = () => {
     const destino = os?.EnderecoCliente
       ? encodeURIComponent(`${os.EnderecoCliente}${os.CepCliente ? `, ${os.CepCliente}` : ''}`)
-      : `${region.latitude},${region.longitude}`;
+      : `${coords.latitude},${coords.longitude}`;
 
     const url = `https://www.google.com/maps/search/?api=1&query=${destino}`;
     Linking.openURL(url).catch(() => {
@@ -91,15 +83,45 @@ export function MapaView({ route, navigation }) {
     );
   };
 
+  const tituloPopup = `OS #${os?.Id || ''} - ${os?.NomeCliente || 'Cliente'}`.replace(/'/g, "\\'");
+
+  const mapHtml = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <style>
+          html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #E2E8F0; }
+        </style>
+      </head>
+      <body>
+        <div id="map"></div>
+        <script>
+          var map = L.map('map', { zoomControl: false }).setView([${coords.latitude}, ${coords.longitude}], 16);
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+          }).addTo(map);
+          L.marker([${coords.latitude}, ${coords.longitude}]).addTo(map)
+            .bindPopup('${tituloPopup}')
+            .openPopup();
+        </script>
+      </body>
+    </html>
+  `;
+
   return (
     <View style={styles.container}>
-      <MapView style={styles.map} region={region} onRegionChangeComplete={setRegion}>
-        <Marker
-          coordinate={{ latitude: region.latitude, longitude: region.longitude }}
-          title={`OS #${os?.Id} - ${os?.NomeCliente || 'Cliente'}`}
-          description={os?.EnderecoCliente || os?.Equipamento || 'Destino da assistência'}
-        />
-      </MapView>
+      <WebView
+        key={`${coords.latitude}-${coords.longitude}`}
+        style={styles.map}
+        originWhitelist={['*']}
+        source={{ html: mapHtml }}
+        javaScriptEnabled={true}
+        domStorageEnabled={true}
+      />
 
       {buscandoLocal && (
         <View style={styles.loadingBadge}>

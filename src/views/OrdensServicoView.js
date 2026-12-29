@@ -9,6 +9,10 @@ import {
   Alert,
   Modal,
   RefreshControl,
+  TextInput,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { OrdemServicoController } from '../controllers/OrdemServicoController';
 
@@ -18,8 +22,13 @@ export function OrdensServicoView({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-const [modalVisivel, setModalVisivel] = useState(false);
+  const [modalVisivel, setModalVisivel] = useState(false);
   const [osSelecionada, setOsSelecionada] = useState(null);
+
+  // Estados para edição da descrição
+  const [editando, setEditando] = useState(false);
+  const [descricaoEditavel, setDescricaoEditavel] = useState('');
+  const [salvando, setSalvando] = useState(false);
 
   // Mantém uma referência sempre atualizada da lista para o check-up leve
   const ordensRef = useRef(ordens);
@@ -62,7 +71,7 @@ const [modalVisivel, setModalVisivel] = useState(false);
 
     const iniciarMonitoramento = () => {
       carregarOrdens(false);
-      // Verifica novas ordens silenciosamente a cada 15 segundos
+      // Verifica novas ordens silenciosamente a cada 20 segundos
       intervalo = setInterval(() => {
         carregarOrdens(true);
       }, 20000);
@@ -87,11 +96,47 @@ const [modalVisivel, setModalVisivel] = useState(false);
 
   const abrirDetalhes = (os) => {
     setOsSelecionada(os);
+    setDescricaoEditavel(os.DescricaoProblema || os.Problema || '');
+    setEditando(false);
     setModalVisivel(true);
   };
 
-  const irParaMapa = () => {
+  const fecharModal = () => {
     setModalVisivel(false);
+    setEditando(false);
+  };
+
+  const handleSalvarDescricao = async () => {
+    if (!osSelecionada) return;
+    const textoLimpo = descricaoEditavel.trim();
+
+    if (!textoLimpo) {
+      Alert.alert('Atenção', 'A descrição da ordem de serviço não pode ficar vazia.');
+      return;
+    }
+
+    try {
+      setSalvando(true);
+      await OrdemServicoController.atualizarDescricao(osSelecionada.Id, textoLimpo);
+
+      // Atualiza na hora o modal e a lista em tela
+      const osAtualizada = { ...osSelecionada, DescricaoProblema: textoLimpo };
+      setOsSelecionada(osAtualizada);
+      setOrdens((prev) =>
+        prev.map((item) => (item.Id === osSelecionada.Id ? osAtualizada : item))
+      );
+
+      setEditando(false);
+      Alert.alert('Sucesso', 'Descrição atualizada com sucesso!');
+    } catch (error) {
+      Alert.alert('Erro', 'Não foi possível salvar a nova descrição.');
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const irParaMapa = () => {
+    fecharModal();
     navigation.navigate('Mapa', { os: osSelecionada });
   };
 
@@ -163,51 +208,102 @@ const [modalVisivel, setModalVisivel] = useState(false);
       )}
 
       {/* Modal */}
-      <Modal visible={modalVisivel} animationType="fade" transparent={true}>
-        <View style={styles.modalOverlay}>
+      <Modal visible={modalVisivel} animationType="fade" transparent={true} onRequestClose={fecharModal}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalOverlay}
+        >
           <View style={styles.modalContent}>
-            {osSelecionada && (
-              <>
-                <Text style={styles.modalTitle}>Ordem de Serviço #{osSelecionada.Id}</Text>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {osSelecionada && (
+                <>
+                  <Text style={styles.modalTitle}>Ordem de Serviço #{osSelecionada.Id}</Text>
 
-                <View style={styles.modalBody}>
-                  <Text style={styles.modalLabel}>CLIENTE</Text>
-                  <Text style={styles.modalValue}>{osSelecionada.NomeCliente || 'N/A'}</Text>
+                  <View style={styles.modalBody}>
+                    <Text style={styles.modalLabel}>CLIENTE</Text>
+                    <Text style={styles.modalValue}>{osSelecionada.NomeCliente || 'N/A'}</Text>
 
-                  <Text style={styles.modalLabel}>LOCAL DE ATENDIMENTO</Text>
-                  <Text style={styles.modalValue}>
-                    {osSelecionada.EnderecoCliente || 'Endereço não informado'}
-                    {osSelecionada.CepCliente ? ` - CEP: ${osSelecionada.CepCliente}` : ''}
-                  </Text>
+                    <Text style={styles.modalLabel}>LOCAL DE ATENDIMENTO</Text>
+                    <Text style={styles.modalValue}>
+                      {osSelecionada.EnderecoCliente || 'Endereço não informado'}
+                      {osSelecionada.CepCliente ? ` - CEP: ${osSelecionada.CepCliente}` : ''}
+                    </Text>
 
-                  {osSelecionada.TelefoneCliente ? (
-                    <>
-                      <Text style={styles.modalLabel}>TELEFONE</Text>
-                      <Text style={styles.modalValue}>{osSelecionada.TelefoneCliente}</Text>
-                    </>
-                  ) : null}
+                    {osSelecionada.TelefoneCliente ? (
+                      <>
+                        <Text style={styles.modalLabel}>TELEFONE</Text>
+                        <Text style={styles.modalValue}>{osSelecionada.TelefoneCliente}</Text>
+                      </>
+                    ) : null}
 
-                  <Text style={styles.modalLabel}>EQUIPAMENTO</Text>
-                  <Text style={styles.modalValue}>{osSelecionada.Equipamento || osSelecionada.EquipamentoId}</Text>
+                    <Text style={styles.modalLabel}>EQUIPAMENTO</Text>
+                    <Text style={styles.modalValue}>{osSelecionada.Equipamento || osSelecionada.EquipamentoId}</Text>
 
-                  <Text style={styles.modalLabel}>PROBLEMA RELATADO</Text>
-                  <Text style={styles.modalValue}>{osSelecionada.DescricaoProblema || osSelecionada.Problema}</Text>
+                    <View style={styles.labelRow}>
+                      <Text style={styles.modalLabel}>PROBLEMA RELATADO</Text>
+                      {!editando && (
+                        <TouchableOpacity onPress={() => setEditando(true)}>
+                          <Text style={styles.editLink}>Editar</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
 
-                  <Text style={styles.modalLabel}>STATUS</Text>
-                  <Text style={styles.modalStatusValue}>{osSelecionada.Status || 'Em aberto'}</Text>
-                </View>
+                    {editando ? (
+                      <View style={styles.editContainer}>
+                        <TextInput
+                          style={styles.textInput}
+                          value={descricaoEditavel}
+                          onChangeText={setDescricaoEditavel}
+                          multiline
+                          numberOfLines={4}
+                          placeholder="Descreva o problema ou adicione observações..."
+                          textAlignVertical="top"
+                        />
+                        <View style={styles.editActionsRow}>
+                          <TouchableOpacity
+                            style={styles.cancelEditBtn}
+                            onPress={() => {
+                              setDescricaoEditavel(osSelecionada.DescricaoProblema || osSelecionada.Problema || '');
+                              setEditando(false);
+                            }}
+                            disabled={salvando}
+                          >
+                            <Text style={styles.cancelEditText}>Cancelar</Text>
+                          </TouchableOpacity>
 
-                <TouchableOpacity style={styles.mapButton} onPress={irParaMapa}>
-                  <Text style={styles.mapButtonText}>Ver Rota no Mapa</Text>
-                </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.saveEditBtn}
+                            onPress={handleSalvarDescricao}
+                            disabled={salvando}
+                          >
+                            {salvando ? (
+                              <ActivityIndicator size="small" color="#FFFFFF" />
+                            ) : (
+                              <Text style={styles.saveEditText}>Salvar</Text>
+                            )}
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ) : (
+                      <Text style={styles.modalValue}>{osSelecionada.DescricaoProblema || osSelecionada.Problema}</Text>
+                    )}
 
-                <TouchableOpacity style={styles.closeButton} onPress={() => setModalVisivel(false)}>
-                  <Text style={styles.closeButtonText}>Fechar</Text>
-                </TouchableOpacity>
-              </>
-            )}
+                    <Text style={styles.modalLabel}>STATUS</Text>
+                    <Text style={styles.modalStatusValue}>{osSelecionada.Status || 'Em aberto'}</Text>
+                  </View>
+
+                  <TouchableOpacity style={styles.mapButton} onPress={irParaMapa}>
+                    <Text style={styles.mapButtonText}>Ver Rota no Mapa</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity style={styles.closeButton} onPress={fecharModal}>
+                    <Text style={styles.closeButtonText}>Fechar</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -254,10 +350,28 @@ const styles = StyleSheet.create({
   verMaisBtn: { marginTop: 12, alignItems: 'center', backgroundColor: '#CBD5E1', padding: 10, borderRadius: 8 },
   verMaisText: { color: '#1E293B', fontWeight: 'bold', fontSize: 13 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.75)', justifyContent: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#E2E8F0', borderRadius: 16, padding: 22, elevation: 10 },
+  modalContent: { backgroundColor: '#E2E8F0', borderRadius: 16, padding: 22, elevation: 10, maxHeight: '90%' },
   modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#0F172A', marginBottom: 16, textAlign: 'center' },
   modalBody: { backgroundColor: '#FFFFFF', borderRadius: 10, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: '#CBD5E1' },
   modalLabel: { fontSize: 11, color: '#64748B', fontWeight: 'bold', marginTop: 8 },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
+  editLink: { fontSize: 12, color: '#2563EB', fontWeight: 'bold', paddingHorizontal: 4, paddingVertical: 2 },
+  editContainer: { marginTop: 6 },
+  textInput: {
+    borderWidth: 1,
+    borderColor: '#94A3B8',
+    borderRadius: 8,
+    padding: 10,
+    fontSize: 14,
+    color: '#0F172A',
+    backgroundColor: '#F8FAFC',
+    minHeight: 80,
+  },
+  editActionsRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 },
+  cancelEditBtn: { backgroundColor: '#E2E8F0', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 6 },
+  cancelEditText: { color: '#334155', fontWeight: 'bold', fontSize: 13 },
+  saveEditBtn: { backgroundColor: '#2563EB', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 6, minWidth: 70, alignItems: 'center' },
+  saveEditText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 },
   modalValue: { fontSize: 15, fontWeight: '600', color: '#0F172A', marginTop: 2 },
   modalStatusValue: { fontSize: 15, fontWeight: 'bold', color: '#2563EB', marginTop: 2 },
   mapButton: { backgroundColor: '#2563EB', padding: 14, borderRadius: 8, alignItems: 'center', elevation: 2 },

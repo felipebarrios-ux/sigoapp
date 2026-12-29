@@ -27,7 +27,13 @@ export const OrdemServicoController = {
     return null;
   },
 
-  
+  async atualizarDescricao(id, novaDescricao) {
+    if (!id) {
+      throw new Error('ID da OS inválido.');
+    }
+    const textoLimpo = (novaDescricao || '').trim();
+    return await OrdemServicoModel.atualizarDescricao(id, textoLimpo);
+  },
 
   async finalizarOrdem(id) {
     return await OrdemServicoModel.concluirOS(id);
