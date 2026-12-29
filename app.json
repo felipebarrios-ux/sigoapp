@@ -2,7 +2,7 @@
   "expo": {
     "name": "sigo-app",
     "slug": "sigo-app",
-    "version": "1.0.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -23,7 +23,7 @@
       "package": "com.vorkkitos.sigoapp",
       "config": {
         "googleMaps": {
-          "apiKey": "AIzaSyA7Lkpp05XwoItR5wPz4uboZOY4h8oESPk"
+          "apiKey": "keyholder"
         }
       }
     },
